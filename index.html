@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Business Readiness Score</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f2; min-height: 100vh; padding: 2rem 1rem; color: #1a1a1a; }
+  .wrap { max-width: 640px; margin: 0 auto; }
+  .header { margin-bottom: 2rem; }
+  .header h1 { font-size: 24px; font-weight: 600; margin-bottom: 0.4rem; }
+  .header p { font-size: 15px; color: #666; line-height: 1.6; }
+  .progress-bar { height: 3px; background: #e0e0e0; border-radius: 2px; margin-bottom: 1.5rem; }
+  .progress-fill { height: 100%; background: #534AB7; border-radius: 2px; transition: width 0.4s ease; }
+  .dim-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-bottom: 1.5rem; }
+  .dim-tab { padding: 6px 4px; border-radius: 8px; font-size: 11px; text-align: center; color: #aaa; border: 1px solid #e8e8e8; background: white; }
+  .dim-tab.active { background: #EEEDFE; border-color: #534AB7; color: #3C3489; font-weight: 600; }
+  .dim-tab.done { background: #f5f5f5; color: #888; }
+  .question-card { background: white; border: 1px solid #e8e8e8; border-radius: 12px; padding: 1.5rem; margin-bottom: 1rem; }
+  .question-num { font-size: 12px; color: #999; margin-bottom: 0.5rem; letter-spacing: 0.04em; }
+  .question-text { font-size: 16px; font-weight: 500; line-height: 1.5; margin-bottom: 1.25rem; }
+  .options { display: flex; flex-direction: column; gap: 8px; }
+  .option { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid #e8e8e8; border-radius: 8px; cursor: pointer; transition: all 0.15s; }
+  .option:hover { border-color: #aaa; background: #fafafa; }
+  .option.selected { border-color: #534AB7; background: #EEEDFE; }
+  .option.selected label { color: #3C3489; }
+  .option input { accent-color: #534AB7; width: 16px; height: 16px; flex-shrink: 0; }
+  .option label { font-size: 14px; cursor: pointer; line-height: 1.4; }
+  .nav { display: flex; justify-content: space-between; align-items: center; margin-top: 1.5rem; }
+  .btn { padding: 10px 24px; border-radius: 8px; font-size: 14px; cursor: pointer; border: 1px solid #ddd; background: white; color: #1a1a1a; transition: all 0.15s; }
+  .btn:hover { background: #f5f5f5; }
+  .btn.primary { background: #534AB7; color: white; border-color: #534AB7; }
+  .btn.primary:hover { background: #3C3489; }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .counter { font-size: 13px; color: #888; }
+  .result-card { background: white; border: 1px solid #e8e8e8; border-radius: 12px; padding: 2rem; }
+  .score-row { display: flex; align-items: baseline; gap: 12px; margin-bottom: 0.25rem; }
+  .score-num { font-size: 48px; font-weight: 700; }
+  .score-sub { font-size: 14px; color: #888; }
+  .verdict-badge { display: inline-block; padding: 4px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; margin-bottom: 1.25rem; }
+  .result-desc { font-size: 15px; color: #555; line-height: 1.7; margin-bottom: 1.5rem; }
+  .dim-results { display: flex; flex-direction: column; gap: 10px; margin-bottom: 1.5rem; }
+  .dim-row { display: grid; grid-template-columns: 120px 1fr 40px; align-items: center; gap: 12px; }
+  .dim-name { font-size: 13px; color: #666; }
+  .dim-track { height: 6px; background: #eee; border-radius: 3px; }
+  .dim-fill { height: 100%; border-radius: 3px; }
+  .dim-pct { font-size: 13px; font-weight: 600; text-align: right; }
+  .blockers { margin-bottom: 1.5rem; }
+  .blockers-title { font-size: 12px; color: #999; margin-bottom: 8px; letter-spacing: 0.05em; }
+  .blocker-item { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; font-size: 14px; line-height: 1.5; }
+  .blocker-dot { width: 6px; height: 6px; border-radius: 50%; background: #E24B4A; flex-shrink: 0; margin-top: 6px; }
+  .restart-btn { font-size: 13px; color: #888; cursor: pointer; background: none; border: none; padding: 0; margin-top: 0.5rem; display: block; }
+  .restart-btn:hover { color: #1a1a1a; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="quiz-view">
+    <div class="header">
+      <h1>Business readiness score</h1>
+      <p>15 questions across 5 dimensions. An honest read on whether you're ready to launch or pivot.</p>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="progress" style="width:0%"></div></div>
+    <div class="dim-tabs" id="dim-tabs"></div>
+    <div id="question-container"></div>
+    <div class="nav">
+      <button class="btn" id="prev-btn" onclick="navigate(-1)" disabled>← Back</button>
+      <span class="counter" id="counter">1 of 15</span>
+      <button class="btn primary" id="next-btn" onclick="navigate(1)" disabled>Next →</button>
+    </div>
+  </div>
+  <div id="result-view" style="display:none"></div>
+</div>
+
+<script>
+const dimensions = ["Market","Money","Operations","People","Personal"];
+const questions = [
+  {dim:0,text:"How clearly can you describe the specific person or business that will pay for your offer?",options:["Named, researched, and validated","Clear profile but not yet validated","General idea of the audience","Not sure who will buy it"]},
+  {dim:0,text:"How strong is the evidence that your target market has this problem right now?",options:["Spoken to 10+ potential buyers and confirmed it","Spoken to a few — promising signals","Assumed based on observation","No direct evidence yet"]},
+  {dim:0,text:"How differentiated is your offer from what already exists?",options:["Meaningfully different in a way buyers notice","Somewhat different but competitive market","Similar to existing options","Not sure how it's different"]},
+  {dim:1,text:"How many months can you operate without generating revenue?",options:["12+ months","6–12 months","3–6 months","Under 3 months"]},
+  {dim:1,text:"Do you have a clear picture of what it costs to acquire one paying customer?",options:["Yes — tested and measured","Estimated with reasonable confidence","Rough guess only","No idea"]},
+  {dim:1,text:"How confident are you in your pricing?",options:["Validated — people have agreed to pay this","Benchmarked against competitors","Based on what feels right","Not determined yet"]},
+  {dim:2,text:"Can you deliver your product or service today if someone paid you right now?",options:["Yes — fully ready to deliver","Mostly ready, minor gaps","Significant setup still needed","Not ready to deliver yet"]},
+  {dim:2,text:"How dependent is your business on tools, platforms, or suppliers you don't control?",options:["Minimal — mostly self-sufficient","Some dependencies, alternatives exist","High dependency, no backups","Critical dependency, no alternative"]},
+  {dim:2,text:"Do you have a repeatable process for finding and closing new customers?",options:["Yes — tested and working","Partially developed","Loosely planned","Not yet developed"]},
+  {dim:3,text:"Do you have the core skills needed to run this business, or access to people who do?",options:["Yes — skills in place or contracted","Most skills covered, some gaps","Significant skill gaps identified","Major skills missing with no plan"]},
+  {dim:3,text:"If this business grows, do you know who you would need to hire first?",options:["Yes — clear and budgeted","General idea","Vague sense","Not thought about it"]},
+  {dim:3,text:"Do you have advisors, mentors, or peers who can challenge your assumptions?",options:["Yes — active and engaged","One or two I can call on","Occasional informal advice","Operating entirely alone"]},
+  {dim:4,text:"How honest are you being with yourself about the difficulty of what you're attempting?",options:["Very honest — eyes wide open","Mostly realistic with some optimism","Probably more optimistic than realistic","I haven't stress-tested my assumptions"]},
+  {dim:4,text:"How committed are you to this specific direction for the next 12 months regardless of early results?",options:["Fully committed — this is the path","Committed but watching for signals","Fairly committed but open to pivoting quickly","Still testing whether I want to do this"]},
+  {dim:4,text:"How clearly does this business align with how you actually want to spend your working life?",options:["Strongly aligned — built around my strengths","Mostly aligned with some compromise","Partially aligned","Not sure if this suits me long term"]}
+];
+
+const scores = {0:4,1:3,2:2,3:1};
+const blockerThreshold = 2;
+let answers = new Array(15).fill(null);
+let current = 0;
+
+function renderTabs() {
+  document.getElementById('dim-tabs').innerHTML = dimensions.map((d,i) => {
+    const qs = questions.map((q,qi)=>({q,qi})).filter(({q})=>q.dim===i);
+    const allAnswered = qs.every(({qi})=>answers[qi]!==null);
+    const isCurrent = questions[current].dim===i;
+    return `<div class="dim-tab ${isCurrent?'active':allAnswered?'done':''}">${d}</div>`;
+  }).join('');
+}
+
+function render() {
+  const q = questions[current];
+  document.getElementById('progress').style.width = ((current/15)*100)+'%';
+  document.getElementById('counter').textContent = (current+1)+' of 15';
+  document.getElementById('prev-btn').disabled = current===0;
+  document.getElementById('next-btn').disabled = answers[current]===null;
+  document.getElementById('next-btn').textContent = current===14?'See results →':'Next →';
+  renderTabs();
+  document.getElementById('question-container').innerHTML = `
+    <div class="question-card">
+      <div class="question-num">${dimensions[q.dim].toUpperCase()} · Question ${current+1}</div>
+      <div class="question-text">${q.text}</div>
+      <div class="options">
+        ${q.options.map((opt,i)=>`
+          <div class="option ${answers[current]===i?'selected':''}" onclick="select(${i})">
+            <input type="radio" name="q${current}" ${answers[current]===i?'checked':''} readonly>
+            <label>${opt}</label>
+          </div>
+        `).join('')}
+      </div>
+    </div>`;
+}
+
+function select(i) {
+  answers[current]=i;
+  document.getElementById('next-btn').disabled=false;
+  render();
+}
+
+function navigate(dir) {
+  if(dir===1&&current===14){showResults();return;}
+  current=Math.max(0,Math.min(14,current+dir));
+  render();
+}
+
+function showResults() {
+  const total = answers.reduce((s,a)=>s+(a!==null?scores[a]:0),0);
+  const max = 60;
+  const pct = Math.round((total/max)*100);
+
+  const dimScores = dimensions.map((_,di)=>{
+    const qs = questions.map((q,i)=>({q,i})).filter(({q})=>q.dim===di);
+    const s = qs.reduce((sum,{i})=>sum+(answers[i]!==null?scores[answers[i]]:0),0);
+    return {score:s, max:qs.length*4, pct:Math.round((s/(qs.length*4))*100)};
+  });
+
+  const blockerLabels = [
+    "No validated target buyer identified","Insufficient market evidence","Unclear differentiation",
+    "Less than 6 months financial runway","Customer acquisition cost unknown","Pricing not validated",
+    "Not ready to deliver today","High unmitigated operational dependency","No repeatable sales process",
+    "Core skill gaps with no plan","No succession or hiring plan","No external advisors or challengers",
+    "Assumptions not stress-tested","Commitment level uncertain","Poor alignment with desired lifestyle"
+  ];
+  const blockers = questions.map((_,i)=>answers[i]!==null&&answers[i]>=blockerThreshold?blockerLabels[i]:null).filter(Boolean);
+
+  let tier,desc,badgeBg,badgeColor,scoreColor;
+  if(pct>=80){tier="Ready to move";desc="Your foundations are solid across most dimensions. The gaps that exist are manageable rather than fatal. The biggest risk now is overthinking — move.";badgeBg="#E1F5EE";badgeColor="#085041";scoreColor="#1D9E75";}
+  else if(pct>=65){tier="Nearly ready";desc="You're close but not there. A few meaningful gaps remain that could undermine your launch if unaddressed. Fix the blockers below before committing fully.";badgeBg="#FAEEDA";badgeColor="#633806";scoreColor="#BA7517";}
+  else if(pct>=45){tier="Significant gaps";desc="You have some foundations but the gaps are real. Launching now means building the plane while flying it — possible, but high risk. Address the critical blockers first.";badgeBg="#FAECE7";badgeColor="#712B13";scoreColor="#D85A30";}
+  else{tier="Not yet ready";desc="The honest read: launching now would likely fail not from bad luck but from preventable gaps. Use this result as a diagnostic, not a verdict. Every item below is fixable.";badgeBg="#FCEBEB";badgeColor="#501313";scoreColor="#E24B4A";}
+
+  const dimColors = dimScores.map(d=>d.pct>=75?"#1D9E75":d.pct>=50?"#BA7517":"#E24B4A");
+
+  document.getElementById('quiz-view').style.display='none';
+  document.getElementById('result-view').style.display='block';
+  document.getElementById('result-view').innerHTML=`
+    <div class="result-card">
+      <div class="score-row">
+        <div class="score-num" style="color:${scoreColor}">${pct}%</div>
+        <div class="score-sub">${total} of ${max} points</div>
+      </div>
+      <div class="verdict-badge" style="background:${badgeBg};color:${badgeColor}">${tier}</div>
+      <div class="result-desc">${desc}</div>
+      <div class="dim-results">
+        ${dimensions.map((d,i)=>`
+          <div class="dim-row">
+            <div class="dim-name">${d}</div>
+            <div class="dim-track"><div class="dim-fill" style="width:${dimScores[i].pct}%;background:${dimColors[i]}"></div></div>
+            <div class="dim-pct" style="color:${dimColors[i]}">${dimScores[i].pct}%</div>
+          </div>`).join('')}
+      </div>
+      ${blockers.length>0?`
+        <div class="blockers">
+          <div class="blockers-title">BLOCKERS TO ADDRESS</div>
+          ${blockers.map(b=>`<div class="blocker-item"><div class="blocker-dot"></div><div>${b}</div></div>`).join('')}
+        </div>`:''}
+      <button class="restart-btn" onclick="restart()">← Retake assessment</button>
+    </div>`;
+}
+
+function restart() {
+  answers=new Array(15).fill(null);
+  current=0;
+  document.getElementById('result-view').style.display='none';
+  document.getElementById('quiz-view').style.display='block';
+  render();
+}
+
+render();
+</script>
+</body>
+</html>
